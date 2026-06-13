@@ -43,14 +43,43 @@
     </div>
 
     <!-- Reference Table -->
-    <div v-if="activeTab === 'ref'" class="bg-gray-900 rounded-xl p-4">
-      <h3 class="text-amber-300 font-bold mb-3">莫尔斯码速查表</h3>
-      <div class="grid grid-cols-4 md:grid-cols-6 gap-2">
-        <div v-for="(code, char) in morseTable" :key="char"
-          class="bg-gray-800 rounded p-2 text-center">
-          <div class="text-xl font-bold text-amber-400">{{ char }}</div>
-          <div class="font-mono text-green-400 text-sm">{{ code }}</div>
+    <div v-if="activeTab === 'ref'" class="bg-gray-900 rounded-xl p-4 flex flex-col gap-3">
+      <h3 class="text-amber-300 font-bold text-lg">莫尔斯码速查表</h3>
+
+      <div class="flex flex-col sm:flex-row gap-3">
+        <div class="relative flex-1">
+          <input v-model="searchQuery" type="text" placeholder="搜索字符或码形（如：A 或 .-）..."
+            class="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 text-white placeholder-gray-500 focus:outline-none focus:border-amber-500" />
+          <button v-if="searchQuery" @click="searchQuery = ''"
+            class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300 px-1">
+            ✕
+          </button>
         </div>
+      </div>
+
+      <div class="flex gap-2 flex-wrap">
+        <button v-for="(cat, key) in MORSE_CATEGORIES" :key="key" @click="activeCategory = key as MorseCategory"
+          class="px-3 py-1.5 rounded text-sm font-medium transition-colors"
+          :class="activeCategory === key ? 'bg-amber-500 text-black' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'">
+          {{ cat.label }}
+          <span class="ml-1 text-xs opacity-70">({{ Object.keys(cat.data).length }})</span>
+        </button>
+      </div>
+
+      <div v-if="filteredTable.length === 0" class="text-center py-8 text-gray-500">
+        没有找到匹配的结果
+      </div>
+      <div v-else class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2">
+        <div v-for="[char, code] in filteredTable" :key="char"
+          class="bg-gray-800 hover:bg-gray-750 rounded-lg p-2 text-center cursor-pointer transition-colors border border-transparent hover:border-amber-500/30"
+          @click="handleRefClick(char, code)">
+          <div class="text-xl font-bold text-amber-400">{{ char }}</div>
+          <div class="font-mono text-green-400 text-sm mt-0.5">{{ code }}</div>
+        </div>
+      </div>
+
+      <div class="text-xs text-gray-500 text-center mt-1">
+        共 {{ filteredTable.length }} 项
       </div>
     </div>
 
@@ -73,14 +102,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { useMorseStore } from './store/morse'
-import { MORSE_TABLE } from './utils/morse-code'
+import { MORSE_TABLE, MORSE_CATEGORIES, type MorseCategory } from './utils/morse-code'
 import WaveformDisplay from './components/WaveformDisplay.vue'
 import TrainingMode from './components/TrainingMode.vue'
 
 const store = useMorseStore()
-const morseTable = MORSE_TABLE
 
 const tabs = [
   { id: 'translate', label: '编码/解码' },
@@ -88,4 +116,31 @@ const tabs = [
   { id: 'ref', label: '速查表' },
 ]
 const activeTab = ref('translate')
+
+const searchQuery = ref('')
+const activeCategory = ref<MorseCategory>('all')
+
+const filteredTable = computed(() => {
+  const categoryData = MORSE_CATEGORIES[activeCategory.value].data
+  const entries = Object.entries(categoryData)
+
+  if (!searchQuery.value.trim()) {
+    return entries
+  }
+
+  const query = searchQuery.value.trim().toUpperCase()
+  const isMorseQuery = /^[.\- /]+$/.test(query)
+
+  return entries.filter(([char, code]) => {
+    if (isMorseQuery) {
+      return code.includes(query) || code === query
+    }
+    return char.includes(query) || char.toUpperCase().includes(query)
+  })
+})
+
+function handleRefClick(char: string, code: string) {
+  store.inputText = char
+  store.encode()
+}
 </script>
